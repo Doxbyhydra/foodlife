@@ -340,11 +340,22 @@ $("calc").onclick=()=>{
 };
 async function askGemini(key,text){
   const parts=[];if(blob)parts.push({inline_data:{mime_type:"image/jpeg",data:await b64(blob)}});parts.push({text});
-  const mod=localStorage.getItem("gmodel")||"gemini-3.8-flash";
-  const res=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(mod)+":generateContent",{method:"POST",headers:{"content-type":"application/json","x-goog-api-key":key},body:JSON.stringify({contents:[{parts}],generationConfig:{responseMimeType:"application/json",temperature:.2}})});
-  if(!res.ok){let em="";try{const e=await res.json();em=(e.error&&(e.error.status+" : "+e.error.message))||""}catch(x){}throw new Error("Gemini "+res.status+(em?" – "+em.slice(0,220):""))}
-  const j=await res.json(),t=(((j.candidates||[])[0]||{}).content||{parts:[]}).parts.map(p=>p.text||"").join("");
-  const m=t.match(/\{[\s\S]*\}/);if(!m)throw new Error("réponse illisible");return JSON.parse(m[0]);
+  let mod=(localStorage.getItem("gmodel")||"").trim().toLowerCase().replace(/^models\//,"").replace(/\s+/g,"-");if(!/^[a-z0-9][a-z0-9.\-]*$/.test(mod))mod="gemini-3.8-flash";
+  const list=[mod,"gemini-3.6-flash","gemini-3.5-flash-lite"].filter((m,i,a)=>a.indexOf(m)===i);
+  const body=JSON.stringify({contents:[{parts}],generationConfig:{responseMimeType:"application/json",temperature:.2}});
+  let last="";
+  for(const m of list){
+    for(let t=0;t<2;t++){
+      const res=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(m)+":generateContent",{method:"POST",headers:{"content-type":"application/json","x-goog-api-key":key},body});
+      if(res.ok){const j=await res.json(),tx=(((j.candidates||[])[0]||{}).content||{parts:[]}).parts.map(p=>p.text||"").join(""),mm=tx.match(/\{[\s\S]*\}/);if(!mm)throw new Error("réponse illisible");return JSON.parse(mm[0])}
+      let em="";try{const e=await res.json();em=(e.error&&(e.error.status+" : "+e.error.message))||""}catch(x){}
+      last="Gemini "+res.status+(em?" – "+em.slice(0,200):"");
+      if(res.status===503||res.status===500){await new Promise(r=>setTimeout(r,1500));continue}
+      if(res.status===404||res.status===429)break;
+      throw new Error(last);
+    }
+  }
+  throw new Error(last+" (serveurs surchargés, réessaie dans un moment)");
 }
 async function askAI(text){const g=localStorage.getItem("gkey");return g?askGemini(g,text):askClaude(text)}
 renderFavs();renderW();
