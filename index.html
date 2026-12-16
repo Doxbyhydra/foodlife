@@ -135,7 +135,7 @@ select,input[type=search]{width:100%;font:inherit;padding:11px 12px;border-radiu
 <div class="card"><details><summary><h2 style="margin:0">Réglages</h2></summary>
   <div class="grid" style="grid-template-columns:1fr">
     <label>Clé Gemini gratuite (Google AI Studio)<input type="password" id="gk" placeholder="AIza…" autocomplete="off"></label>
-    <label>Modèle Gemini<input type="text" id="gm" placeholder="gemini-2.5-flash" style="width:100%;font:inherit;padding:11px 12px;border-radius:12px;border:1px solid var(--bd);background:var(--bg);color:var(--tx)"></label>
+    <label>Modèle Gemini<input type="text" id="gm" placeholder="gemini-3.8-flash" style="width:100%;font:inherit;padding:11px 12px;border-radius:12px;border:1px solid var(--bd);background:var(--bg);color:var(--tx)"></label>
     <label>Clé Anthropic (optionnelle, payante)<input type="password" id="apikey" placeholder="sk-ant-…" autocomplete="off"></label>
     <button id="savek" class="sec" type="button">Enregistrer la clé</button>
     <div class="mu" id="keyst"></div>
@@ -264,11 +264,11 @@ async function askClaude(text){
   return JSON.parse(m[0]);
 }
 function saveSettings(){
-  const g=$("gk").value.trim(),m=$("gm").value.trim(),k=$("apikey").value.trim();
+  const g=$("gk").value.replace(/\s/g,""),m=$("gm").value.trim(),k=$("apikey").value.trim();
   if(g)localStorage.setItem("gkey",g);if(m)localStorage.setItem("gmodel",m);if(k)localStorage.setItem("apikey",k);
   $("gk").value="";$("apikey").value="";keyInfo();
 }
-function keyInfo(){$("keyst").textContent=localStorage.getItem("gkey")?"Gemini gratuit actif ("+(localStorage.getItem("gmodel")||"gemini-2.5-flash")+").":localStorage.getItem("apikey")?"Clé Anthropic enregistrée.":"Aucune clé enregistrée."}
+function keyInfo(){$("keyst").textContent=localStorage.getItem("gkey")?"Gemini gratuit actif ("+(localStorage.getItem("gmodel")||"gemini-3.8-flash")+").":localStorage.getItem("apikey")?"Clé Anthropic enregistrée.":"Aucune clé enregistrée."}
 function exportData(){
   const blobx=new Blob([JSON.stringify({meals,goals,dead,favs,weights})],{type:"application/json"});
   const a=document.createElement("a");a.href=URL.createObjectURL(blobx);a.download="assiette-sauvegarde-"+iso(new Date())+".json";a.click();
@@ -340,9 +340,9 @@ $("calc").onclick=()=>{
 };
 async function askGemini(key,text){
   const parts=[];if(blob)parts.push({inline_data:{mime_type:"image/jpeg",data:await b64(blob)}});parts.push({text});
-  const mod=localStorage.getItem("gmodel")||"gemini-2.5-flash";
-  const res=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(mod)+":generateContent?key="+encodeURIComponent(key),{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({contents:[{parts}],generationConfig:{responseMimeType:"application/json",temperature:.2}})});
-  if(!res.ok)throw new Error(res.status===400||res.status===403?"clé Gemini invalide":res.status===404?"modèle introuvable (voir Réglages)":res.status===429?"limite gratuite atteinte, réessaie plus tard":"erreur "+res.status);
+  const mod=localStorage.getItem("gmodel")||"gemini-3.8-flash";
+  const res=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(mod)+":generateContent",{method:"POST",headers:{"content-type":"application/json","x-goog-api-key":key},body:JSON.stringify({contents:[{parts}],generationConfig:{responseMimeType:"application/json",temperature:.2}})});
+  if(!res.ok){let em="";try{const e=await res.json();em=(e.error&&(e.error.status+" : "+e.error.message))||""}catch(x){}throw new Error("Gemini "+res.status+(em?" – "+em.slice(0,220):""))}
   const j=await res.json(),t=(((j.candidates||[])[0]||{}).content||{parts:[]}).parts.map(p=>p.text||"").join("");
   const m=t.match(/\{[\s\S]*\}/);if(!m)throw new Error("réponse illisible");return JSON.parse(m[0]);
 }
